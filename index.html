@@ -1,0 +1,308 @@
+import React, { useState, createContext, useContext } from "react";
+import { BrowserRouter as Router, Routes, Route, Link } from "react-router-dom";
+
+/* =======================
+   GLOBAL CONTEXT
+======================= */
+const AppContext = createContext();
+
+/* =======================
+   DATA STORE
+======================= */
+const DATA = [
+  {
+    id: 1,
+    category: "Breakfast",
+    name: "Truffle Honey Pancakes",
+    price: 22,
+    description:
+      "Soft pancakes drizzled with warm truffle honey, releasing a rich and sweet aroma. Each bite is airy, buttery, and indulgently smooth.",
+    duration_or_stayType: "15 mins",
+    imagePlaceholder: "🥞",
+  },
+  {
+    id: 2,
+    category: "Lunch",
+    name: "Grilled Salmon Delight",
+    price: 35,
+    description:
+      "Fresh salmon grilled with citrus butter, creating a bright and savory flavor. The texture is tender and flakes beautifully with every bite.",
+    duration_or_stayType: "20 mins",
+    imagePlaceholder: "🐟",
+  },
+  {
+    id: 3,
+    category: "Dinner",
+    name: "Royal Wagyu Steak",
+    price: 75,
+    description:
+      "Premium Wagyu steak grilled to perfection with a smoky, buttery finish. Each bite melts effortlessly with deep umami richness.",
+    duration_or_stayType: "25 mins",
+    imagePlaceholder: "🥩",
+  },
+  {
+    id: 4,
+    category: "Late Night",
+    name: "Midnight Truffle Pasta",
+    price: 28,
+    description:
+      "Silky pasta coated in creamy truffle sauce that fills the air with earthy aroma. Smooth, rich, and deeply comforting late-night indulgence.",
+    duration_or_stayType: "15 mins",
+    imagePlaceholder: "🍝",
+  },
+  {
+    id: 5,
+    category: "Spa",
+    name: "Hot Stone Therapy",
+    price: 150,
+    description:
+      "Heated stones glide over your body, easing deep muscle tension. The warmth penetrates deeply, leaving a calming and grounding sensation.",
+    duration_or_stayType: "90 mins",
+    imagePlaceholder: "🪨",
+  },
+];
+
+/* =======================
+   CUSTOM HOOKS
+======================= */
+const useAuth = () => {
+  const { user, setUser } = useContext(AppContext);
+
+  const login = (name) => {
+    setUser({ name, history: [], preferences: [] });
+  };
+
+  const logout = () => setUser(null);
+
+  return { user, login, logout };
+};
+
+const useCart = () => {
+  const { cart, setCart } = useContext(AppContext);
+
+  const addToCart = (item) => setCart([...cart, item]);
+  const clearCart = () => setCart([]);
+
+  const subtotal = cart.reduce((acc, i) => acc + i.price, 0);
+  const tax = subtotal * 0.1;
+  const total = subtotal + tax;
+
+  return { cart, addToCart, clearCart, subtotal, tax, total };
+};
+
+const useMenu = () => {
+  const getCategory = () => {
+    const h = new Date().getHours();
+    if (h >= 6 && h <= 11) return "Breakfast";
+    if (h >= 12 && h <= 16) return "Lunch";
+    if (h >= 17 && h <= 23) return "Dinner";
+    return "Late Night";
+  };
+
+  const category = getCategory();
+
+  const filterMenu = (search) =>
+    DATA.filter(
+      (item) =>
+        item.category === category &&
+        item.name.toLowerCase().includes(search.toLowerCase())
+    );
+
+  return { category, filterMenu };
+};
+
+/* =======================
+   COMPONENTS
+======================= */
+
+const ProductCard = ({ item }) => {
+  const { addToCart } = useCart();
+  const [rating, setRating] = useState(0);
+
+  const isService = item.category === "Spa";
+
+  return (
+    <div className="bg-gray-800 p-4 rounded-lg shadow-lg">
+      <div className="text-4xl">{item.imagePlaceholder}</div>
+
+      <h3 className="text-lg font-bold mt-2">{item.name}</h3>
+      <p className="text-sm text-gray-300">{item.description}</p>
+
+      <p className="mt-2">${item.price}</p>
+
+      <button
+        onClick={() => addToCart(item)}
+        className="mt-2 bg-amber-500 text-black px-3 py-1 rounded"
+      >
+        {isService ? "Book Now" : "Add to Order"}
+      </button>
+
+      {/* Rating */}
+      <div className="mt-2">
+        {[1, 2, 3, 4, 5].map((star) => (
+          <span
+            key={star}
+            onClick={() => setRating(star)}
+            className={`cursor-pointer ${
+              star <= rating ? "text-yellow-400" : "text-gray-500"
+            }`}
+          >
+            ★
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+/* =======================
+   MENU DISPLAY
+======================= */
+const MenuDisplay = () => {
+  const [search, setSearch] = useState("");
+  const { category, filterMenu } = useMenu();
+
+  const items = filterMenu(search);
+
+  return (
+    <div className="p-4">
+      <div className="text-center mb-4">
+        <span className="bg-amber-500 text-black px-3 py-1 rounded-full">
+          Now Serving: {category}
+        </span>
+      </div>
+
+      <input
+        placeholder="Search..."
+        className="w-full p-2 mb-4 rounded bg-gray-700"
+        onChange={(e) => setSearch(e.target.value)}
+      />
+
+      <div className="grid md:grid-cols-3 gap-4">
+        {items.map((item) => (
+          <ProductCard key={item.id} item={item} />
+        ))}
+      </div>
+    </div>
+  );
+};
+
+/* =======================
+   CART
+======================= */
+const Cart = () => {
+  const { cart, subtotal, tax, total, clearCart } = useCart();
+  const [done, setDone] = useState(false);
+
+  if (done) {
+    return (
+      <div className="p-4 text-center">
+        <h2 className="text-green-400 text-2xl">Order Confirmed</h2>
+        <p>Total Paid: ${total.toFixed(2)}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-4">
+      <h2 className="text-xl mb-2">Cart</h2>
+
+      {cart.map((item, i) => (
+        <div key={i} className="flex justify-between">
+          <span>{item.name}</span>
+          <span>${item.price}</span>
+        </div>
+      ))}
+
+      <hr className="my-2" />
+
+      <p>Subtotal: ${subtotal.toFixed(2)}</p>
+      <p>Tax: ${tax.toFixed(2)}</p>
+      <p className="font-bold">Total: ${total.toFixed(2)}</p>
+
+      <button
+        onClick={() => {
+          setDone(true);
+          clearCart();
+        }}
+        className="mt-3 bg-amber-500 text-black px-4 py-2 rounded"
+      >
+        Checkout
+      </button>
+    </div>
+  );
+};
+
+/* =======================
+   PROFILE
+======================= */
+const Profile = () => {
+  const { user, login, logout } = useAuth();
+  const [name, setName] = useState("");
+
+  if (!user) {
+    return (
+      <div className="p-4">
+        <input
+          placeholder="Enter name"
+          onChange={(e) => setName(e.target.value)}
+          className="p-2 text-black"
+        />
+        <button
+          onClick={() => login(name)}
+          className="ml-2 bg-amber-500 px-3 py-1"
+        >
+          Login
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-4">
+      <h2>Welcome, {user.name}</h2>
+      <button onClick={logout} className="mt-2 text-red-400">
+        Logout
+      </button>
+    </div>
+  );
+};
+
+/* =======================
+   MOBILE NAV
+======================= */
+const BottomNav = () => (
+  <div className="fixed bottom-0 w-full bg-gray-800 flex justify-around py-3">
+    <Link to="/">Home</Link>
+    <Link to="/cart">Cart</Link>
+    <Link to="/profile">Profile</Link>
+  </div>
+);
+
+/* =======================
+   MAIN APP
+======================= */
+export default function App() {
+  const [cart, setCart] = useState([]);
+  const [user, setUser] = useState(null);
+
+  return (
+    <AppContext.Provider value={{ cart, setCart, user, setUser }}>
+      <Router>
+        <div className="bg-gray-900 text-amber-100 min-h-screen pb-16">
+          <h1 className="text-center text-2xl py-3 font-bold">
+            Luxury Hotel & Spa
+          </h1>
+
+          <Routes>
+            <Route path="/" element={<MenuDisplay />} />
+            <Route path="/cart" element={<Cart />} />
+            <Route path="/profile" element={<Profile />} />
+          </Routes>
+
+          <BottomNav />
+        </div>
+      </Router>
+    </AppContext.Provider>
+  );
+}
